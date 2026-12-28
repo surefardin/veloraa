@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="bn" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060913" />
+  <title>Velora 3D</title>
+  <script>
+    (function () {
+      var p = location.pathname.replace(/\/+$/, '');
+      if (new URLSearchParams(location.search).has('admin') || p.endsWith('/admin')) {
+        if (!p.endsWith('/admin')) location.replace('./admin/');
+      }
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/app.css" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
+  <script src="js/config.js" defer></script>
+  <script src="js/core.js" defer></script>
+  <script src="js/views.js" defer></script>
+</head>
+<body oncontextmenu="return false;">
+
+  <div id="loader" class="loader-overlay hidden">
+    <div class="spinner"></div>
+    <div id="loaderText" style="font-weight:700;font-size:15px;">লোড হচ্ছে...</div>
+  </div>
+  <div id="toastBox"></div>
+
+  <!-- Language Selection Modal -->
+  <div id="langModal" class="modal-backdrop hidden">
+    <div class="modal-box" style="text-align:center;">
+      <div class="logo-3d" style="width:54px;height:54px;margin:0 auto 12px;"><i data-lucide="globe" style="color:#fff;width:28px;height:28px;"></i></div>
+      <h2 style="font-size:20px;font-weight:800;margin-bottom:6px;">ভাষা নির্বাচন করুন / Language</h2>
+      <p style="font-size:14px;color:var(--muted);margin-bottom:16px;">আপনি কোন ভাষায় ওয়েবসাইটটি দেখতে চান?</p>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn-primary" onclick="chooseInitialLang('bn')">🇧🇩 বাংলা (Bangla)</button>
+        <button class="btn-soft" style="padding:12px;width:100%;" onclick="chooseInitialLang('en')">🇺🇸 English</button>
+        <button class="btn-soft" style="padding:12px;width:100%;background:rgba(245,158,11,0.14);color:#fbbf24;" onclick="chooseInitialLang('hi')">🇮🇳 हिन्दी (Hindi)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Notice Pop-up Modal -->
+  <div id="noticeModal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <span class="badge badge-blue"><i data-lucide="bell" style="width:13px;height:13px;"></i> নোটিশ</span>
+        <button class="icon-btn" onclick="closeNoticeModal()"><i data-lucide="x" style="width:18px;height:18px;"></i></button>
+      </div>
+      <img id="noticeImg" class="hidden" style="width:100%;height:auto;max-height:240px;object-fit:contain;border-radius:14px;margin-bottom:10px;background:rgba(0,0,0,0.2);" />
+      <h3 id="noticeTitle" style="font-size:18px;font-weight:800;margin-bottom:6px;"></h3>
+      <p id="noticeMsg" style="font-size:14.5px;color:var(--muted);line-height:1.6;margin-bottom:16px;white-space:pre-line;"></p>
+      <button class="btn-primary" onclick="closeNoticeModal()" data-t="okBtn">ঠিক আছে</button>
+    </div>
+  </div>
+
+  <!-- Certificate / Image Zoom Modal -->
+  <div id="zoomModal" class="zoom-backdrop hidden">
+    <div class="zoom-toolbar">
+      <div style="display:flex;gap:8px;">
+        <button class="icon-btn" onclick="zoomImgAdjust(-0.35)"><i data-lucide="zoom-out"></i></button>
+        <button class="icon-btn" onclick="zoomImgReset()" style="width:auto;padding:0 12px;font-size:13px;font-weight:700;" id="zoomPctText">100%</button>
+        <button class="icon-btn" onclick="zoomImgAdjust(0.35)"><i data-lucide="zoom-in"></i></button>
+      </div>
+      <button class="icon-btn" onclick="closeZoomModal()"><i data-lucide="x"></i></button>
+    </div>
+    <div class="zoom-stage" id="zoomStage">
+      <img id="zoomImgEl" src="" alt="Zoom View" />
+    </div>
+  </div>
+
+  <!-- AUTH SCREEN (Lowered Transparent Glass Card + Crisp Background Video) -->
+  <div id="authScreen" class="auth-screen hidden">
+    <video id="signupBgVideo" class="auth-video-bg" autoplay muted loop playsinline></video>
+    <div class="auth-card">
+      <div style="text-align:center;margin-bottom:12px;">
+        <div class="logo-3d" id="authLogoBox" style="width:50px;height:50px;margin:0 auto 8px;"><i data-lucide="gem" style="color:#fff;width:24px;height:24px;"></i></div>
+        <h2 id="authAppName" style="font-size:21px;font-weight:800;letter-spacing:0.4px;">VELORA 3D</h2>
+        <p style="font-size:12.5px;color:#e2e8f0;opacity:0.9;" data-t="authSub">সুরক্ষিত ডিজিটাল ইনভেস্টমেন্ট প্ল্যাটফর্ম</p>
+      </div>
+      <div class="auth-tabs">
+        <button id="tabLoginBtn" onclick="switchAuthTab('login')" class="auth-tab active" data-t="login">লগইন</button>
+        <button id="tabSignupBtn" onclick="switchAuthTab('signup')" class="auth-tab" data-t="signup">রেজিস্ট্রেশন</button>
+      </div>
+      <div id="loginForm">
+        <div style="margin-bottom:10px;">
+          <label style="font-size:12.5px;color:#f1f5f9;display:block;margin-bottom:4px;font-weight:600;" data-t="phone">ফোন নম্বর</label>
+          <input id="loginPhone" type="tel" placeholder="01XXXXXXXXX" />
+        </div>
+        <div style="margin-bottom:14px;">
+          <label style="font-size:12.5px;color:#f1f5f9;display:block;margin-bottom:4px;font-weight:600;" data-t="password">পাসওয়ার্ড</label>
+          <input id="loginPass" type="password" placeholder="••••••" />
+        </div>
+        <button class="btn-primary" onclick="handleLogin()" data-t="loginNow">লগইন করুন</button>
+      </div>
+      <div id="signupForm" class="hidden">
+        <div class="signup-bonus-pill">
+          <i data-lucide="gift" style="width:17px;height:17px;flex-shrink:0;"></i>
+          <span id="signupBonusText">অ্যাকাউন্ট খুললেই পাবেন ৳50 বোনাস!</span>
+        </div>
+        <div style="margin-bottom:8px;"><input id="regName" type="text" data-p="fullName" placeholder="আপনার পূর্ণ নাম" /></div>
+        <div style="margin-bottom:8px;"><input id="regPhone" type="tel" placeholder="01XXXXXXXXX" /></div>
+        <div style="margin-bottom:8px;"><input id="regPass" type="password" data-p="password" placeholder="পাসওয়ার্ড দিন" /></div>
+        <div style="margin-bottom:8px;"><input id="regRef" type="text" data-p="refOptional" placeholder="রেফার আইডি (ঐচ্ছিক)" /></div>
+        <div style="display:flex;gap:8px;margin-bottom:11px;align-items:center;">
+          <input id="regCode" type="text" readonly data-p="verifyCode" placeholder="ভেরিফিকেশন কোড" style="flex:1;" />
+          <button id="sendCodeBtn" type="button" onclick="sendSignupCode()" class="btn-code" data-t="sendCode">Send Code</button>
+        </div>
+        <button class="btn-success" onclick="handleSignup()" data-t="createAccount">অ্যাকাউন্ট তৈরি করুন</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP -->
+  <div id="mainApp" class="app-shell hidden">
+    <header class="top-bar">
+      <div class="brand-wrap">
+        <div class="logo-3d" id="headerLogoBox"><i data-lucide="gem" style="color:#fff;width:20px;height:20px;"></i></div>
+        <div>
+          <div class="brand-name" id="headerAppName">VELORA 3D</div>
+          <div style="font-size:11px;color:var(--muted);font-weight:600;">ID: <span id="headerUserId">00000</span></div>
+        </div>
+      </div>
+      <div class="top-right">
+        <div class="bal-box-pro" onclick="switchTab('wallet')">
+          <div class="bal-icon-3d"><i data-lucide="wallet" style="width:14px;height:14px;color:#fff;"></i></div>
+          <div class="bal-info">
+            <span class="bal-lbl" data-t="balance">ব্যালেন্স</span>
+            <span class="bal-amt" id="headerBalance">৳0.00</span>
+          </div>
+          <span class="bal-plus">+</span>
+        </div>
+        <button class="icon-btn" onclick="openHamburgerMenu()"><i data-lucide="menu" style="width:19px;height:19px;"></i></button>
+      </div>
+    </header>
+
+    <!-- PC Navigation -->
+    <nav class="pc-nav">
+      <button class="nav-item active" data-tab="home" onclick="switchTab('home')"><i data-lucide="home"></i><span data-t="navHome">হোম</span></button>
+      <button class="nav-item" data-tab="history" onclick="switchTab('history')"><i data-lucide="history"></i><span data-t="navHistory">হিস্ট্রি</span></button>
+      <button class="nav-item" data-tab="earn" onclick="switchTab('earn')"><i data-lucide="sparkles"></i><span data-t="navEarn">আর্ন</span></button>
+      <button class="nav-item" data-tab="tutorial" onclick="switchTab('tutorial')"><i data-lucide="play-square"></i><span data-t="navTutorial">টিউটোরিয়াল</span></button>
+      <button class="nav-item" data-tab="wallet" onclick="switchTab('wallet')"><i data-lucide="wallet"></i><span data-t="navWallet">ওয়ালেট</span></button>
+      <button class="nav-item" data-tab="me" onclick="switchTab('me')"><i data-lucide="user"></i><span data-t="navMe">আমি</span></button>
+    </nav>
+
+    <!-- HOME -->
+    <section id="tab-home" class="page-pad">
+      <div id="bannerContainer"></div>
+      <div class="quick-strip">
+        <a id="quickSupportLink" href="#" target="_blank" class="quick-pill">
+          <div class="quick-icon" style="background:linear-gradient(135deg,#2563eb,#06b6d4);"><i data-lucide="headphones" style="width:18px;height:18px;"></i></div>
+          <div><div style="font-weight:700;font-size:14px;" data-t="support">সাপোর্ট</div><div style="font-size:11.5px;color:var(--muted);" data-t="help247">২৪/৭ হেল্পলাইন</div></div>
+        </a>
+        <a id="quickGroupLink" href="#" target="_blank" class="quick-pill">
+          <div class="quick-icon" style="background:linear-gradient(135deg,#10b981,#059669);"><i data-lucide="users" style="width:18px;height:18px;"></i></div>
+          <div><div style="font-weight:700;font-size:14px;" data-t="group">অফিশিয়াল গ্রুপ</div><div style="font-size:11.5px;color:var(--muted);" data-t="joinCommunity">কমিউনিটি জয়েন</div></div>
+        </a>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+        <h2 style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:7px;"><i data-lucide="flame" style="color:#f59e0b;width:20px;height:20px;"></i><span data-t="vipOffers">স্পেশাল অফারসমূহ</span></h2>
+        <span class="badge badge-blue" id="offerCountBadge">0 Plans</span>
+      </div>
+      <div id="offersList" class="offers-grid"></div>
+    </section>
+
+    <!-- HISTORY -->
+    <section id="tab-history" class="page-pad hidden">
+      <div class="card-3d summary-hero" style="margin-bottom:14px;">
+        <div style="font-size:13px;color:#93c5fd;font-weight:700;margin-bottom:8px;" data-t="planSummary">আমার প্ল্যান সামারি</div>
+        <div class="summary-grid">
+          <div class="summary-tile"><div class="stat-lbl" data-t="totalPlans">মোট প্ল্যান</div><div id="histTotalPlans" class="summary-num" style="color:#38bdf8;">0</div></div>
+          <div class="summary-tile"><div class="stat-lbl" data-t="invested">বিনিয়োগ</div><div id="histInvested" class="summary-num" style="color:#fbbf24;">৳0</div></div>
+          <div class="summary-tile"><div class="stat-lbl" data-t="earned">আয় হয়েছে</div><div id="histEarned" class="summary-num" style="color:#34d399;">৳0</div></div>
+        </div>
+      </div>
+      <div id="myPlansList" class="offers-grid"></div>
+    </section>
+
+    <!-- EARN -->
+    <section id="tab-earn" class="page-pad hidden">
+      <div class="desktop-two-col">
+        <div style="display:flex;flex-direction:column;gap:14px;">
+          <div class="card-3d daily-hero">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div><div style="font-size:13px;opacity:0.9;" data-t="dailyLogin">ডেইলি লগইন বোনাস</div><div id="dailyBonusDesc" style="font-size:18px;font-weight:800;margin-top:2px;">৳15 / Day</div></div>
+              <button id="claimDailyBtn" onclick="claimDailyLogin()" class="btn-daily-claim" data-t="claim">Claim</button>
+            </div>
+          </div>
+          <div class="card-3d">
+            <h3 style="font-size:16px;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:6px;"><i data-lucide="ticket" style="color:#f59e0b;width:19px;height:19px;"></i><span data-t="giftCodeTitle">গিফট কোড রিডিম</span></h3>
+            <div style="display:flex;gap:8px;"><input id="giftCodeInput" type="text" data-p="enterGift" placeholder="গিফট কোড লিখুন..." /><button onclick="redeemGiftCode()" class="btn-primary" style="width:auto;white-space:nowrap;" data-t="redeem">রিডিম</button></div>
+          </div>
+        </div>
+        <div class="card-3d" style="text-align:center;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <h3 style="font-size:17px;font-weight:800;" data-t="luckySpin">লাকি স্পিন হুইল</h3>
+            <span class="badge badge-orange" id="spinLeftBadge">0 Left</span>
+          </div>
+          <div class="wheel-stage">
+            <div class="wheel-pointer"></div>
+            <div id="wheelWrap" class="wheel-canvas-wrap">
+              <canvas id="spinCanvas" width="256" height="256"></canvas>
+              <div id="wheelImgLayer" class="wheel-img-layer"></div>
+            </div>
+          </div>
+          <button id="spinBtn" class="btn-primary" onclick="startSpin()" style="margin-top:8px;"><i data-lucide="refresh-cw"></i> <span data-t="spinNow">স্পিন করুন</span></button>
+        </div>
+      </div>
+      <div class="card-3d" style="margin-top:14px;">
+        <h3 style="font-size:16px;font-weight:800;margin-bottom:10px;display:flex;align-items:center;gap:6px;"><i data-lucide="trophy" style="color:#f59e0b;width:19px;height:19px;"></i><span data-t="liveWinners">সাম্প্রতিক বিজয়ী তালিকা</span></h3>
+        <div id="spinWinnersList" style="display:flex;flex-direction:column;gap:8px;"></div>
+      </div>
+    </section>
+
+    <!-- TUTORIAL -->
+    <section id="tab-tutorial" class="page-pad hidden">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;"><i data-lucide="play-circle" style="color:var(--primary);width:22px;height:22px;"></i><h2 style="font-size:18px;font-weight:800;" data-t="videoTutorials">ভিডিও টিউটোরিয়াল</h2></div>
+      <div id="tutorialsList" class="offers-grid"></div>
+    </section>
+
+    <!-- WALLET -->
+    <section id="tab-wallet" class="page-pad hidden">
+      <div class="card-3d refer-hero" style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <div><div style="font-size:12.5px;color:#93c5fd;font-weight:600;" data-t="referEarn">রেফার ও টিম কমিশন</div><div id="referRateText" style="font-size:17.5px;font-weight:800;">প্রতি ইনভেস্টে 10% বোনাস</div></div>
+          <button onclick="openReferralsFullscreen()" class="btn-glass-sm" data-t="myTeam">টিম দেখুন</button>
+        </div>
+        <div class="ref-copy-box">
+          <input id="myRefLink" readonly />
+          <button onclick="copyRefLink()" class="btn-copy-cyan" data-t="copy">Copy</button>
+        </div>
+        <div class="summary-grid">
+          <div class="summary-tile"><div class="stat-lbl" data-t="totalRef">মোট রেফার</div><div id="wTotalRef" class="summary-num">0</div></div>
+          <div class="summary-tile"><div class="stat-lbl" data-t="activeInvest">ইনভেস্ট করেছে</div><div id="wActiveRef" class="summary-num" style="color:#4ade80;">0</div></div>
+          <div class="summary-tile"><div class="stat-lbl" data-t="refProfit">রেফার আয়</div><div id="wRefEarned" class="summary-num" style="color:#fbbf24;">৳0</div></div>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+        <button onclick="openDepositGateway()" class="card-3d gateway-action-btn dep">
+          <div class="p-icon" style="background:rgba(16,185,129,0.16);color:#34d399;width:44px;height:44px;"><i data-lucide="plus-circle"></i></div>
+          <span style="font-weight:800;font-size:15px;" data-t="deposit">Deposit</span>
+        </button>
+        <button onclick="openWithdrawGateway()" class="card-3d gateway-action-btn wd">
+          <div class="p-icon" style="background:rgba(239,68,68,0.16);color:#f87171;width:44px;height:44px;"><i data-lucide="arrow-up-right"></i></div>
+          <span style="font-weight:800;font-size:15px;" data-t="withdraw">Withdraw</span>
+        </button>
+      </div>
+
+      <div class="desktop-two-col">
+        <div class="card-3d"><h3 style="font-size:15.5px;font-weight:800;margin-bottom:10px;" data-t="depositHist">Deposit হিস্ট্রি</h3><div id="walletDepHist" style="display:flex;flex-direction:column;gap:8px;"></div></div>
+        <div class="card-3d"><h3 style="font-size:15.5px;font-weight:800;margin-bottom:10px;" data-t="withdrawHist">Withdraw হিস্ট্রি</h3><div id="walletWithHist" style="display:flex;flex-direction:column;gap:8px;"></div></div>
+      </div>
+    </section>
+
+    <!-- ME / PROFILE -->
+    <section id="tab-me" class="page-pad hidden">
+      <div class="card-3d" style="display:flex;align-items:center;gap:14px;margin-bottom:12px;">
+        <img id="profileAvatar" style="width:66px;height:66px;border-radius:18px;background:var(--card-soft);border:2px solid var(--primary);object-fit:cover;" />
+        <div style="flex:1;">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <h3 id="profileName" style="font-size:18px;font-weight:800;">User</h3>
+            <span class="badge badge-blue">ID: <span id="profileId">00000</span></span>
+          </div>
+          <div id="profilePhone" style="font-size:13.5px;color:var(--muted);margin-top:2px;">01XXXXXXXXX</div>
+          <div style="font-size:14.5px;font-weight:800;color:#34d399;margin-top:4px;"><span data-t="balance">ব্যালেন্স</span>: <span id="profileBalance">৳0.00</span></div>
+        </div>
+      </div>
+
+      <!-- Company A4 Certificate right below Profile Balance -->
+      <div id="profileCertContainer"></div>
+
+      <div class="desktop-two-col" style="margin-top:12px;">
+        <div>
+          <div class="profile-row" onclick="openDepositHistoryFS()"><div class="profile-row-left"><div class="p-icon" style="background:rgba(16,185,129,0.14);color:#34d399;"><i data-lucide="arrow-down-left"></i></div><span data-t="depositHist">Deposit হিস্ট্রি</span></div><i data-lucide="chevron-right" style="width:18px;color:var(--muted);"></i></div>
+          <div class="profile-row" onclick="openWithdrawHistoryFS()"><div class="profile-row-left"><div class="p-icon" style="background:rgba(239,68,68,0.14);color:#f87171;"><i data-lucide="arrow-up-right"></i></div><span data-t="withdrawHist">Withdraw হিস্ট্রি</span></div><i data-lucide="chevron-right" style="width:18px;color:var(--muted);"></i></div>
+          <div class="profile-row" onclick="openLangModal()"><div class="profile-row-left"><div class="p-icon" style="background:rgba(14,165,233,0.14);color:#38bdf8;"><i data-lucide="languages"></i></div><span data-t="language">ভাষা পরিবর্তন (Language)</span></div><span class="badge badge-blue" id="currentLangBadge">BN</span></div>
+          <div class="profile-row" onclick="toggleTheme()"><div class="profile-row-left"><div class="p-icon" style="background:rgba(99,102,241,0.14);color:#818cf8;"><i data-lucide="moon"></i></div><span data-t="themeMode">লাইট / ডার্ক মোড</span></div><span class="badge badge-orange" id="themeBadge">Dark</span></div>
+        </div>
+        <div>
+          <div class="profile-row" onclick="openReferralsFullscreen()"><div class="profile-row-left"><div class="p-icon" style="background:rgba(245,158,11,0.14);color:#fbbf24;"><i data-lucide="users"></i></div><span><span data-t="myReferrals">আমার রেফার টিম</span> (<span id="meRefCount">0</span>)</span></div><i data-lucide="chevron-right" style="width:18px;color:var(--muted);"></i></div>
+          <div class="profile-row" onclick="openPartnersFullscreen()"><div class="profile-row-left"><div class="p-icon" style="background:rgba(139,92,246,0.14);color:#a78bfa;"><i data-lucide="building-2"></i></div><span data-t="ourPartners">আমাদের পার্টনার</span></div><i data-lucide="chevron-right" style="width:18px;color:var(--muted);"></i></div>
+          <div class="profile-row" onclick="switchTab('history')"><div class="profile-row-left"><div class="p-icon" style="background:rgba(16,185,129,0.14);color:#34d399;"><i data-lucide="briefcase"></i></div><span data-t="myPlans">আমার প্ল্যান</span></div><i data-lucide="chevron-right" style="width:18px;color:var(--muted);"></i></div>
+          <div class="profile-row" onclick="window.open(state.config.supportUrl||'#','_blank')"><div class="profile-row-left"><div class="p-icon" style="background:rgba(37,99,235,0.14);color:#60a5fa;"><i data-lucide="headphones"></i></div><span data-t="supportComm">সাপোর্ট ও কমিউনিটি</span></div><i data-lucide="external-link" style="width:16px;color:var(--muted);"></i></div>
+          <div class="profile-row" onclick="openDeveloperFullscreen()"><div class="profile-row-left"><div class="p-icon" style="background:rgba(255,255,255,0.08);color:var(--text);"><i data-lucide="code-2"></i></div><span data-t="developer">ডেভেলপার (Developer)</span></div><i data-lucide="chevron-right" style="width:18px;color:var(--muted);"></i></div>
+        </div>
+      </div>
+      <button onclick="handleLogout()" class="btn-danger" style="margin-top:10px;"><i data-lucide="log-out"></i> <span data-t="logout">লগ আউট</span></button>
+    </section>
+
+    <!-- Mobile Bottom Nav -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="home" onclick="switchTab('home')"><i data-lucide="home"></i><span data-t="navHome">হোম</span></button>
+      <button class="nav-item" data-tab="history" onclick="switchTab('history')"><i data-lucide="history"></i><span data-t="navHistory">হিস্ট্রি</span></button>
+      <button class="nav-item" data-tab="earn" onclick="switchTab('earn')"><i data-lucide="sparkles"></i><span data-t="navEarn">আর্ন</span></button>
+      <button class="nav-item" data-tab="tutorial" onclick="switchTab('tutorial')"><i data-lucide="play-square"></i><span data-t="navTutorial">টিউটোরিয়াল</span></button>
+      <button class="nav-item" data-tab="wallet" onclick="switchTab('wallet')"><i data-lucide="wallet"></i><span data-t="navWallet">ওয়ালেট</span></button>
+      <button class="nav-item" data-tab="me" onclick="switchTab('me')"><i data-lucide="user"></i><span data-t="navMe">আমি</span></button>
+    </nav>
+  </div>
+
+  <!-- Fullscreen Detail View -->
+  <div id="fullscreenView" class="fullscreen-view hidden">
+    <div class="fs-header">
+      <button class="icon-btn" onclick="closeFullscreen()"><i data-lucide="arrow-left"></i></button>
+      <div id="fsTitle" style="font-weight:800;font-size:16px;">Details</div>
+      <button class="icon-btn" onclick="closeFullscreen()"><i data-lucide="x"></i></button>
+    </div>
+    <div id="fsBody" class="fs-body"></div>
+  </div>
+
+</body>
+</html>
