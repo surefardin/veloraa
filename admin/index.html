@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060913" />
+  <title>Velora 3D — Admin Control Panel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --bg: #060913;
+      --bg-mesh: radial-gradient(circle at 15% 10%, rgba(37,99,235,0.24), transparent 44%),
+                 radial-gradient(circle at 85% 25%, rgba(6,182,212,0.16), transparent 42%);
+      --card: #0e1526;
+      --soft: #151f36;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(255,255,255,0.10);
+      --primary: #3b82f6;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --shadow-3d: 0 16px 34px -12px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    input, textarea, select { user-select: text !important; -webkit-user-select: text !important; }
+    body {
+      font-family: 'Hind Siliguri', 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg);
+      background-image: var(--bg-mesh);
+      background-attachment: fixed;
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 14.5px;
+      line-height: 1.5;
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+    .hidden { display: none !important; }
+    button { font-family: inherit; cursor: pointer; border: none; outline: none; transition: transform 0.12s ease; }
+    button:active { transform: scale(0.95); }
+    input, select, textarea {
+      font-family: inherit; width: 100%; padding: 11px 13px; border-radius: 12px;
+      border: 1.5px solid var(--border); background: var(--soft); color: var(--text);
+      font-size: 14px; outline: none;
+    }
+    input:focus, textarea:focus, select:focus { border-color: #38bdf8; }
+    .top-bar {
+      position: sticky; top: 0; z-index: 30; height: 58px; padding: 0 14px;
+      background: rgba(10,15,28,0.88); backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .shell { max-width: 1100px; margin: 0 auto; padding: 14px 14px 50px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    @media (max-width: 600px) { .grid-2-sm { display: grid; grid-template-columns: 1fr; gap: 10px; } }
+    @media (min-width: 800px) { .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; } }
+    @media (max-width: 799px) { .grid-4 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+      padding: 15px; box-shadow: var(--shadow-3d); margin-bottom: 12px;
+    }
+    .stat-card { margin: 0; padding: 13px; }
+    .stat-lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
+    .stat-num { font-size: 22px; font-weight: 800; margin-top: 2px; }
+    .cat-title {
+      font-size: 13px; font-weight: 800; color: #cbd5e1; text-transform: uppercase;
+      letter-spacing: 0.5px; display: flex; align-items: center; gap: 7px;
+      margin: 6px 0 10px;
+    }
+    .btn { padding: 11px 15px; border-radius: 12px; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn-pri { background: linear-gradient(135deg,#2563eb,#4f46e5); color: #fff; width: 100%; box-shadow: 0 8px 18px rgba(37,99,235,0.4); }
+    .btn-suc { background: linear-gradient(135deg,#10b981,#059669); color: #fff; }
+    .btn-dan { background: linear-gradient(135deg,#ef4444,#dc2626); color: #fff; }
+    .btn-soft { background: rgba(56,189,248,0.13); color: #38bdf8; }
+    .url-row { display: flex; gap: 8px; align-items: center; }
+    .catbox-btn {
+      width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px;
+      background: rgba(56,189,248,0.14); color: #38bdf8;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .menu-tile {
+      background: linear-gradient(165deg, var(--card), var(--soft));
+      border: 1px solid rgba(255,255,255,0.10); border-radius: 18px; padding: 14px;
+      display: flex; align-items: center; gap: 12px; text-align: left;
+      font-weight: 700; font-size: 13.5px; cursor: pointer; box-shadow: var(--shadow-3d);
+    }
+    @media (max-width: 540px) {
+      .menu-tile { flex-direction: column; text-align: center; gap: 8px; padding: 14px 10px; }
+    }
+    .tile-sub { font-size: 11px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+    .menu-icon {
+      width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center; color: #fff;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.35);
+    }
+    .gate-screen {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 18px; background: radial-gradient(circle at 50% 20%, rgba(37,99,235,0.28), #060913 70%);
+    }
+    .gate-card { width: 100%; max-width: 380px; padding: 24px; text-align: center; }
+    .fs-overlay {
+      position: fixed; inset: 0; z-index: 50; background: var(--bg); background-image: var(--bg-mesh);
+      overflow-y: auto; display: flex; flex-direction: column;
+    }
+    .fs-body { max-width: 820px; width: 100%; margin: 0 auto; padding: 14px 14px 90px; }
+    .badge { padding: 4px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; display: inline-block; }
+    .b-ora { background: rgba(245,158,11,0.16); color: #fbbf24; }
+    .b-grn { background: rgba(16,185,129,0.16); color: #34d399; }
+    .b-red { background: rgba(239,68,68,0.16); color: #f87171; }
+    .b-blu { background: rgba(56,189,248,0.16); color: #38bdf8; }
+    .toast {
+      position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 100;
+      background: #0f172a; border: 1px solid rgba(56,189,248,0.4); color: #fff;
+      padding: 10px 18px; border-radius: 12px; font-size: 13.5px; font-weight: 700;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+    }
+    .toast.ok { background: #059669; border-color: #34d399; }
+    .toast.err { background: #dc2626; border-color: #f87171; }
+    .lbl { font-size: 12.5px; font-weight: 700; color: var(--muted); display: block; margin: 10px 0 4px; }
+    .switch-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px; background: var(--soft); border: 1px solid var(--border);
+      border-radius: 12px; margin: 10px 0;
+    }
+    .sub-box {
+      background: rgba(255,255,255,0.03); border: 1px solid var(--border);
+      border-radius: 14px; padding: 11px; margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body oncontextmenu="return false;">
+  <div id="toastBox"></div>
+
+  <!-- Admin Gate -->
+  <div id="adminGate" class="gate-screen">
+    <div class="card gate-card">
+      <div class="menu-icon" style="background:linear-gradient(135deg,#2563eb,#06b6d4);width:58px;height:58px;margin:0 auto 14px;border-radius:16px;">
+        <i data-lucide="shield-check" style="width:28px;height:28px;"></i>
+      </div>
+      <h2 style="font-size:22px;font-weight:800;margin-bottom:4px;">Admin Control</h2>
+      <p style="font-size:13.5px;color:var(--muted);margin-bottom:16px;">পাসওয়ার্ড দিয়ে প্রবেশ করুন (ডিফল্ট: 999)</p>
+      <input id="adminPassIn" type="password" placeholder="Password" style="margin-bottom:12px;text-align:center;" />
+      <button onclick="unlockAdmin()" class="btn btn-pri">Unlock Admin Panel</button>
+    </div>
+  </div>
+
+  <!-- Admin Dashboard -->
+  <div id="adminApp" class="hidden">
+    <header class="top-bar">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div class="menu-icon" style="background:linear-gradient(135deg,#2563eb,#06b6d4);width:38px;height:38px;">
+          <i data-lucide="layout-dashboard" style="width:18px;"></i>
+        </div>
+        <div>
+          <div style="font-weight:800;font-size:15.5px;" id="admHeaderTitle">Velora Admin</div>
+          <div style="font-size:11px;color:#38bdf8;font-weight:600;">Realtime Firebase Control</div>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <button onclick="toggleAdminLang()" class="btn btn-soft" style="padding:7px 11px;font-size:12.5px;">EN / বাংলা</button>
+        <button onclick="openMenuFS()" class="btn btn-soft" style="padding:8px;"><i data-lucide="menu" style="width:19px;"></i></button>
+      </div>
+    </header>
+
+    <div class="shell">
+      <div class="grid-4" style="margin-bottom:16px;">
+        <div class="card stat-card"><div class="stat-lbl" data-at="totalUsers">Total Users</div><div id="stUsers" class="stat-num" style="color:#38bdf8;">0</div></div>
+        <div class="card stat-card"><div class="stat-lbl" data-at="pendingDep">Pending Deposit</div><div id="stPendDep" class="stat-num" style="color:#fbbf24;">0</div></div>
+        <div class="card stat-card"><div class="stat-lbl" data-at="pendingWd">Pending Withdraw</div><div id="stPendWd" class="stat-num" style="color:#f87171;">0</div></div>
+        <div class="card stat-card"><div class="stat-lbl" data-at="activeOffers">Total Offers</div><div id="stOffers" class="stat-num" style="color:#34d399;">0</div></div>
+      </div>
+
+      <!-- Category 1: Finance & Gateway -->
+      <div class="cat-title"><i data-lucide="landmark" style="width:16px;color:#34d399;"></i> <span data-at="catFinance">Finance & Payment Gateway</span></div>
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="menu-tile" onclick="openDepositsFS()">
+          <div class="menu-icon" style="background:linear-gradient(135deg,#10b981,#059669);"><i data-lucide="arrow-down-circle"></i></div>
+          <div><div data-at="mDeposits">Deposit Gateway & Requests</div><div class="tile-sub">Logo, Number, Note & Auto</div></div>
+        </div>
+        <div class="menu-tile" onclick="openWithdrawalsFS()">
+          <div class="menu-icon" style="background:linear-gradient(135deg,#ef4444,#dc2626);"><i data-lucide="arrow-up-circle"></i></div>
+          <div><div data-at="mWithdraws">Withdraw Gateway & Requests</div><div class="tile-sub">Methods, Logo, Note & Rules</div></div>
+        </div>
+      </div>
+
+      <!-- Category 2: Plans & Users -->
+      <div class="cat-title"><i data-lucide="briefcase" style="width:16px;color:#38bdf8;"></i> <span data-at="catBusiness">Plans & Users Control</span></div>
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="menu-tile" onclick="openOffersFS()">
+          <div class="menu-icon" style="background:linear-gradient(135deg,#2563eb,#4f46e5);"><i data-lucide="package"></i></div>
+          <div><div data-at="mOffers">Offers / Plans Manager</div><div class="tile-sub">Prices, Photo & Sec/Min Buyers</div></div>
+        </div>
+        <div class="menu-tile" onclick="openUsersFS()">
+          <div class="menu-icon" style="background:linear-gradient(135deg,#0ea5e9,#0284c7);"><i data-lucide="users"></i></div>
+          <div><div data-at="mUsers">Users & Profiles Manager</div><div class="tile-sub">Avatar, Balance, Ban & Search</div></div>
+        </div>
+      </div>
+
+      <!-- Category 3: Site Design & Certificate -->
+      <div class="cat-title"><i data-lucide="sliders" style="width:16px;color:#a78bfa;"></i> <span data-at="catBranding">Site Design, Certificate & Media</span></div>
+      <div class="grid-2" style="margin-bottom:16px;">
+        <div class="menu-tile" onclick="openBrandingFS()">
+          <div class="menu-icon" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);"><i data-lucide="award"></i></div>
+          <div><div data-at="mSettings">Site, A4 Certificate & Pop-up</div><div class="tile-sub">Logo, Cert, Avatar & Bonuses</div></div>
+        </div>
+        <div class="menu-tile" onclick="openTutPartnerFS()">
+          <div class="menu-icon" style="background:linear-gradient(135deg,#ec4899,#db2777);"><i data-lucide="video"></i></div>
+          <div><div data-at="mTutPart">Videos & Partners</div><div class="tile-sub">Tutorial Videos & Companies</div></div>
+        </div>
+      </div>
+
+      <!-- Category 4: Rewards & Security -->
+      <div class="cat-title"><i data-lucide="shield" style="width:16px;color:#fbbf24;"></i> <span data-at="catRewards">Rewards & Security</span></div>
+      <div class="grid-2">
+        <div class="menu-tile" onclick="openSpinGiftFS()">
+          <div class="menu-icon" style="background:linear-gradient(135deg,#f59e0b,#d97706);"><i data-lucide="gift"></i></div>
+          <div><div data-at="mSpinGift">Spin Images & Gift Codes</div><div class="tile-sub">Spin Photos, Weights & Codes</div></div>
+        </div>
+        <div class="menu-tile" onclick="openSecurityFS()">
+          <div class="menu-icon" style="background:linear-gradient(135deg,#334155,#0f172a);"><i data-lucide="lock"></i></div>
+          <div><div data-at="mSecurity">Password & Logout</div><div class="tile-sub">Change Admin Password</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Editor -->
+  <div id="fsOverlay" class="fs-overlay hidden">
+    <div class="top-bar">
+      <button onclick="closeFS()" class="btn btn-soft" style="padding:8px;"><i data-lucide="arrow-left"></i></button>
+      <div id="fsTitle" style="font-weight:800;font-size:15.5px;">Section</div>
+      <button onclick="closeFS()" class="btn btn-soft" style="padding:8px;"><i data-lucide="x"></i></button>
+    </div>
+    <div id="fsBody" class="fs-body"></div>
+  </div>
+
+  <script>
+    (function () {
+      document.addEventListener('contextmenu', e => e.preventDefault());
+      document.addEventListener('keydown', e => {
+        if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['I','J','C','i','j','c'].includes(e.key)) || (e.ctrlKey && ['u','U','s','S'].includes(e.key))) {
+          e.preventDefault(); return false;
+        }
+      });
+      document.addEventListener('click', e => {
+        if (e.target.closest('button, .menu-tile, .card[onclick]')) vibrate('tap');
+      }, { passive: true });
+    })();
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDo8IgPGlU6Na0cbpA4j_6oyr7o82wtCxw",
+      authDomain: "velora-1a4a3.firebaseapp.com",
+      projectId: "velora-1a4a3",
+      storageBucket: "velora-1a4a3.firebasestorage.app",
+      messagingSenderId: "820491495759",
+      appId: "1:820491495759:web:17cc79f44f101f9249bd3a"
+    };
+    let db = null;
+    try { firebase.initializeApp(firebaseConfig); db = firebase.firestore(); } catch (e) {}
+
+    const AT = {
+      en: {
+        totalUsers: "Total Users", pendingDep: "Pending Deposit", pendingWd: "Pending Withdraw", activeOffers: "Total Offers",
+        catFinance: "Finance & Payment Gateway", catBusiness: "Plans & Users Control", catBranding: "Site Design, Certificate & Media", catRewards: "Rewards & Security",
+        mDeposits: "Deposit Gateway & Requests", mWithdraws: "Withdraw Gateway & Requests", mOffers: "Offers / Plans Manager",
+        mUsers: "Users & Profiles Manager", mSettings: "Site, A4 Certificate & Pop-up", mTutPart: "Videos & Partners",
+        mSpinGift: "Spin Images & Gift Codes", mSecurity: "Password & Logout"
+      },
+      bn: {
+        totalUsers: "মোট ইউজার", pendingDep: "পেন্ডিং ডিপোজিট", pendingWd: "পেন্ডিং উইথড্র", activeOffers: "মোট অফার",
+        catFinance: "ফিন্যান্স ও পেমেন্ট গেটওয়ে", catBusiness: "অফার ও ইউজার কন্ট্রোল", catBranding: "সাইট ডিজাইন, সার্টিফিকেট ও মিডিয়া", catRewards: "রিওয়ার্ড ও সিকিউরিটি",
+        mDeposits: "Deposit গেটওয়ে ও রিকুয়েস্ট", mWithdraws: "Withdraw গেটওয়ে ও রিকুয়েস্ট", mOffers: "অফার / প্ল্যান ম্যানেজার",
+        mUsers: "ইউজার ও প্রোফাইল ম্যানেজার", mSettings: "সাইট, A4 সার্টিফিকেট ও পপ-আপ", mTutPart: "টিউটোরিয়াল ভিডিও ও পার্টনার",
+        mSpinGift: "স্পিন ছবি ও গিফট কোড", mSecurity: "পাসওয়ার্ড ও লগআউট"
+      }
+    };
+
+    let adminLang = localStorage.getItem('velora_adm_lang') || 'bn';
+    let state = {
+      config: JSON.parse(localStorage.getItem('velora_config') || '{}'),
+      offers: JSON.parse(localStorage.getItem('velora_offers') || '[]'),
+      users: JSON.parse(localStorage.getItem('velora_users') || '[]'),
+      deposits: JSON.parse(localStorage.getItem('velora_deposits') || '[]'),
+      withdrawals: JSON.parse(localStorage.getItem('velora_withdrawals') || '[]'),
+      giftCodes: JSON.parse(localStorage.getItem('velora_gifts') || '[]'),
+      tutorials: JSON.parse(localStorage.getItem('velora_tutorials') || '[]'),
+      partners: JSON.parse(localStorage.getItem('velora_partners') || '[]'),
+      userPlans: JSON.parse(localStorage.getItem('velora_user_plans') || '[]')
+    };
+
+    function vibrate(mode = 'tap') {
+      if (!navigator.vibrate) return;
+      if (mode === 'ok') navigator.vibrate([20, 35, 30]);
+      else if (mode === 'err') navigator.vibrate([50, 35, 50]);
+      else navigator.vibrate(14);
+    }
+
+    function toast(msg, type = 'ok') {
+      vibrate(type === 'err' ? 'err' : 'ok');
+      const d = document.createElement('div');
+      d.className = `toast ${type}`;
+      d.innerText = msg;
+      document.getElementById('toastBox').appendChild(d);
+      setTimeout(() => d.remove(), 2700);
+    }
+
+    const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const openCatbox = () => window.open('https://catbox.moe/', '_blank');
+    const catboxBtnHtml = () => `<button type="button" onclick="openCatbox()" class="catbox-btn" title="Upload Photo to Catbox"><i data-lucide="image-plus"></i></button>`;
+    const refreshIcons = () => { if (typeof lucide !== 'undefined') lucide.createIcons(); };
+
+    function toggleAdminLang() {
+      adminLang = adminLang === 'en' ? 'bn' : 'en';
+      localStorage.setItem('velora_adm_lang', adminLang);
+      applyAdmLang();
+    }
+    function applyAdmLang() {
+      document.querySelectorAll('[data-at]').forEach(el => {
+        const k = el.getAttribute('data-at');
+        if (AT[adminLang]?.[k]) el.innerText = AT[adminLang][k];
+      });
+    }
+
+    async function fbSet(col, id, data) {
+      const k = col === 'config' ? 'config' : col === 'gift_codes' ? 'gifts' : col;
+      localStorage.setItem('velora_' + k, JSON.stringify(col === 'config' ? data : state[col === 'gift_codes' ? 'giftCodes' : col === 'user_plans' ? 'userPlans' : col]));
+      if (db) { try { await db.collection(col).doc(String(id)).set(data, { merge: true }); } catch (e) {} }
+    }
+    async function fbDel(col, id) { if (db) { try { await db.collection(col).doc(String(id)).delete(); } catch (e) {} } }
+
+    function syncAll() {
+      if (!db) return;
+      db.collection('config').doc('main').onSnapshot(d => { if (d.exists) { state.config = d.data(); localStorage.setItem('velora_config', JSON.stringify(state.config)); updateStats(); } });
+      db.collection('offers').onSnapshot(s => { state.offers = s.docs.map(d => d.data()); localStorage.setItem('velora_offers', JSON.stringify(state.offers)); updateStats(); });
+      db.collection('users').onSnapshot(s => { state.users = s.docs.map(d => d.data()); localStorage.setItem('velora_users', JSON.stringify(state.users)); updateStats(); });
+      db.collection('deposits').onSnapshot(s => { state.deposits = s.docs.map(d => d.data()); localStorage.setItem('velora_deposits', JSON.stringify(state.deposits)); updateStats(); });
+      db.collection('withdrawals').onSnapshot(s => { state.withdrawals = s.docs.map(d => d.data()); localStorage.setItem('velora_withdrawals', JSON.stringify(state.withdrawals)); updateStats(); });
+      db.collection('gift_codes').onSnapshot(s => { state.giftCodes = s.docs.map(d => d.data()); });
+      db.collection('tutorials').onSnapshot(s => { state.tutorials = s.docs.map(d => d.data()); });
+      db.collection('partners').onSnapshot(s => { state.partners = s.docs.map(d => d.data()); });
+      db.collection('user_plans').onSnapshot(s => { state.userPlans = s.docs.map(d => d.data()); });
+    }
+
+    function updateStats() {
+      document.getElementById('admHeaderTitle').innerText = (state.config.appName || 'Velora 3D') + ' Admin';
+      document.getElementById('stUsers').innerText = state.users.length;
+      document.getElementById('stPendDep').innerText = state.deposits.filter(d => d.status === 'pending').length;
+      document.getElementById('stPendWd').innerText = state.withdrawals.filter(w => w.status === 'pending').length;
+      document.getElementById('stOffers').innerText = state.offers.length;
+    }
+
+    function unlockAdmin() {
+      if (document.getElementById('adminPassIn').value.trim() !== (state.config.adminPass || '999')) return toast('Wrong Admin Password!', 'err');
+      sessionStorage.setItem('velora_adm_ok', '1');
+      document.getElementById('adminGate').classList.add('hidden');
+      document.getElementById('adminApp').classList.remove('hidden');
+      updateStats(); applyAdmLang(); refreshIcons();
+    }
+
+    function openFS(title, html) {
+      document.getElementById('fsTitle').innerText = title;
+      document.getElementById('fsBody').innerHTML = html;
+      document.getElementById('fsOverlay').classList.remove('hidden');
+      refreshIcons();
+    }
+    function closeFS() { document.getElementById('fsOverlay').classList.add('hidden'); }
+
+    function openMenuFS() {
+      openFS("Quick Navigation", `
+        <div class="grid-2">
+          <div class="menu-tile" onclick="openDepositsFS()"><div class="menu-icon" style="background:#10b981;"><i data-lucide="arrow-down-circle"></i></div><span>Deposit</span></div>
+          <div class="menu-tile" onclick="openWithdrawalsFS()"><div class="menu-icon" style="background:#ef4444;"><i data-lucide="arrow-up-circle"></i></div><span>Withdraw</span></div>
+          <div class="menu-tile" onclick="openOffersFS()"><div class="menu-icon" style="background:#2563eb;"><i data-lucide="package"></i></div><span>Offers</span></div>
+          <div class="menu-tile" onclick="openUsersFS()"><div class="menu-icon" style="background:#0ea5e9;"><i data-lucide="users"></i></div><span>Users</span></div>
+          <div class="menu-tile" onclick="openBrandingFS()"><div class="menu-icon" style="background:#8b5cf6;"><i data-lucide="award"></i></div><span>Certificate & Site</span></div>
+          <div class="menu-tile" onclick="openSpinGiftFS()"><div class="menu-icon" style="background:#f59e0b;"><i data-lucide="gift"></i></div><span>Spin & Gifts</span></div>
+          <div class="menu-tile" onclick="openTutPartnerFS()"><div class="menu-icon" style="background:#ec4899;"><i data-lucide="video"></i></div><span>Videos & Partners</span></div>
+          <div class="menu-tile" onclick="openSecurityFS()"><div class="menu-icon" style="background:#334155;"><i data-lucide="lock"></i></div><span>Security</span></div>
+        </div>
+      `);
+    }
+
+    /* 1. Site Branding, A4 Certificate, Default Profile & Pop-up */
+    function openBrandingFS() {
+      const c = state.config;
+      openFS("Site, A4 Certificate & Pop-up", `
+        <div class="card">
+          <h4 style="color:#38bdf8;margin-bottom:6px;">Website Branding & Certificate</h4>
+          <span class="lbl">Website Name</span><input id="cAppName" value="${esc(c.appName||'')}" />
+          <span class="lbl">3D Logo URL</span><div class="url-row"><input id="cLogo" value="${esc(c.logoUrl||'')}" />${catboxBtnHtml()}</div>
+          <span class="lbl">Banner Image URL (খালি রাখলে ওয়ালেট বক্স দেখাবে)</span><div class="url-row"><input id="cBanner" value="${esc(c.bannerUrl||'')}" />${catboxBtnHtml()}</div>
+          <span class="lbl">Company Certificate URL (A4 Size — Profile ও Offer Buy বাটনের নিচে দেখাবে)</span><div class="url-row"><input id="cCert" value="${esc(c.certificateUrl||'')}" placeholder="https://files.catbox.moe/..." />${catboxBtnHtml()}</div>
+          <span class="lbl">Default User Profile Photo URL (সব ইউজারের প্রোফাইল ছবি)</span><div class="url-row"><input id="cDefAv" value="${esc(c.defaultAvatarUrl||'')}" placeholder="https://files.catbox.moe/..." />${catboxBtnHtml()}</div>
+          <span class="lbl">Signup Fullscreen Video URL</span><div class="url-row"><input id="cVid" value="${esc(c.signupVideoUrl||'')}" />${catboxBtnHtml()}</div>
+          <span class="lbl">Support URL</span><input id="cSup" value="${esc(c.supportUrl||'')}" />
+          <span class="lbl">Official Group URL</span><input id="cGrp" value="${esc(c.groupUrl||'')}" />
+        </div>
+        <div class="card">
+          <h4 style="color:#a78bfa;margin-bottom:6px;">Entry Pop-up Notification</h4>
+          <div class="switch-row"><span>Enable Entry Pop-up</span><input id="cPopEn" type="checkbox" ${c.popupEnabled?'checked':''} style="width:20px;height:20px;" /></div>
+          <span class="lbl">Pop-up Title</span><input id="cPopTitle" value="${esc(c.popupTitle||'')}" />
+          <span class="lbl">Pop-up Message</span><textarea id="cPopMsg" rows="3">${esc(c.popupMessage||'')}</textarea>
+          <span class="lbl">Pop-up Image URL (Optional)</span><div class="url-row"><input id="cPopImg" value="${esc(c.popupImage||'')}" />${catboxBtnHtml()}</div>
+        </div>
+        <div class="card">
+          <h4 style="color:#34d399;margin-bottom:6px;">Bonuses & Referral</h4>
+          <div class="grid-2">
+            <div><span class="lbl">Signup Bonus (৳)</span><input id="cSigBon" type="number" value="${c.signupBonus||0}" /></div>
+            <div><span class="lbl">Daily Login Bonus (৳)</span><input id="cDayBon" type="number" value="${c.dailyLoginBonus||0}" /></div>
+            <div><span class="lbl">Daily Bonus Max Days</span><input id="cDayMax" type="number" value="${c.dailyLoginDays||7}" /></div>
+            <div><span class="lbl">Referral Type</span><select id="cRefType"><option value="percent" ${c.referralType==='percent'?'selected':''}>Percent (%)</option><option value="fixed" ${c.referralType==='fixed'?'selected':''}>Fixed (৳)</option></select></div>
+          </div>
+          <span class="lbl">Referral Profit Value (% or ৳)</span><input id="cRefVal" type="number" value="${c.referralValue||10}" />
+          <button onclick="saveBranding()" class="btn btn-pri" style="margin-top:14px;">Save All Settings</button>
+        </div>
+      `);
+    }
+
+    async function saveBranding() {
+      Object.assign(state.config, {
+        appName: document.getElementById('cAppName').value.trim(),
+        logoUrl: document.getElementById('cLogo').value.trim(),
+        bannerUrl: document.getElementById('cBanner').value.trim(),
+        certificateUrl: document.getElementById('cCert').value.trim(),
+        defaultAvatarUrl: document.getElementById('cDefAv').value.trim(),
+        signupVideoUrl: document.getElementById('cVid').value.trim(),
+        supportUrl: document.getElementById('cSup').value.trim(),
+        groupUrl: document.getElementById('cGrp').value.trim(),
+        popupEnabled: document.getElementById('cPopEn').checked,
+        popupTitle: document.getElementById('cPopTitle').value.trim(),
+        popupMessage: document.getElementById('cPopMsg').value.trim(),
+        popupImage: document.getElementById('cPopImg').value.trim(),
+        signupBonus: Number(document.getElementById('cSigBon').value),
+        dailyLoginBonus: Number(document.getElementById('cDayBon').value),
+        dailyLoginDays: Number(document.getElementById('cDayMax').value),
+        referralType: document.getElementById('cRefType').value,
+        referralValue: Number(document.getElementById('cRefVal').value)
+      });
+      await fbSet('config', 'main', state.config);
+      toast('Settings saved & synced!');
+    }
+
+    /* 2. Offers Manager (with Seconds/Minutes Buyer Interval) */
+    function openOffersFS(editId = null) {
+      const ed = editId ? state.offers.find(x => x.id === editId) : null;
+      const intVal = ed?.buyerIntervalValue || ed?.buyerIntervalSec || 15;
+      const intUnit = ed?.buyerIntervalUnit || 'sec';
+      openFS("Offers / Plans Manager", `
+        <div class="card">
+          <h4 style="color:#38bdf8;margin-bottom:8px;">${ed ? 'Edit Offer' : 'Add New Offer'}</h4>
+          <span class="lbl">Offer Title</span><input id="oTitle" value="${esc(ed?.title||'')}" />
+          <span class="lbl">Full Photo URL (পুরো ছবি দেখাবে)</span><div class="url-row"><input id="oImg" value="${esc(ed?.image||'')}" />${catboxBtnHtml()}</div>
+          <div class="grid-2">
+            <div><span class="lbl">Previous Price (কাটা দাম ৳)</span><input id="oOld" type="number" value="${ed?.oldPrice||''}" /></div>
+            <div><span class="lbl">New Price (নতুন দাম ৳)</span><input id="oNew" type="number" value="${ed?.newPrice||''}" /></div>
+            <div><span class="lbl">Daily Income (৳)</span><input id="oDaily" type="number" value="${ed?.dailyIncome||''}" /></div>
+            <div><span class="lbl">Duration (Days)</span><input id="oDays" type="number" value="${ed?.days||''}" /></div>
+            <div><span class="lbl">Total Return (৳)</span><input id="oTot" type="number" value="${ed?.totalReturn||''}" /></div>
+            <div><span class="lbl">Initial Buyers</span><input id="oBuy" type="number" value="${ed?.buyers||100}" /></div>
+          </div>
+          <span class="lbl">New Buyer Auto-Update Timer (কত সেকেন্ড বা মিনিট পর পর Buyer বাড়বে)</span>
+          <div class="grid-2">
+            <input id="oIntVal" type="number" value="${intVal}" placeholder="15" />
+            <select id="oIntUnit">
+              <option value="sec" ${intUnit==='sec'?'selected':''}>Seconds (সেকেন্ড)</option>
+              <option value="min" ${intUnit==='min'?'selected':''}>Minutes (মিনিট)</option>
+            </select>
+          </div>
+          <span class="lbl">Offer Full Description (অফার ওপেন করলে বিস্তারিত দেখাবে)</span>
+          <textarea id="oDesc" rows="3">${esc(ed?.description||'')}</textarea>
+          <button onclick="saveOffer('${ed?.id||''}')" class="btn btn-pri" style="margin-top:12px;">${ed ? 'Update Offer' : 'Publish Offer'}</button>
+        </div>
+        <h4 style="margin:10px 0;">Uploaded Offers (${state.offers.length})</h4>
+        ${state.offers.map(o => `
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+              <div>
+                <div style="font-weight:800;">${esc(o.title)}</div>
+                <div style="font-size:12px;color:var(--muted);">Old: ৳${o.oldPrice} • New: ৳${o.newPrice} • Daily: ৳${o.dailyIncome} • ${o.days}d • Timer: ${o.buyerIntervalValue||o.buyerIntervalSec||15} ${o.buyerIntervalUnit||'sec'}</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button onclick="openOffersFS('${o.id}')" class="btn btn-soft" style="padding:8px;">Edit</button>
+                <button onclick="deleteOffer('${o.id}')" class="btn btn-dan" style="padding:8px;">Del</button>
+              </div>
+            </div>
+          </div>`).join('')}
+      `);
+    }
+
+    async function saveOffer(editId) {
+      const id = editId || ('off_' + Date.now());
+      const val = Math.max(1, Number(document.getElementById('oIntVal').value) || 15);
+      const unit = document.getElementById('oIntUnit').value;
+      const obj = {
+        id, title: document.getElementById('oTitle').value.trim(),
+        image: document.getElementById('oImg').value.trim(),
+        oldPrice: Number(document.getElementById('oOld').value),
+        newPrice: Number(document.getElementById('oNew').value),
+        dailyIncome: Number(document.getElementById('oDaily').value),
+        days: Number(document.getElementById('oDays').value),
+        totalReturn: Number(document.getElementById('oTot').value),
+        buyers: Number(document.getElementById('oBuy').value),
+        buyerIntervalValue: val,
+        buyerIntervalUnit: unit,
+        buyerIntervalSec: unit === 'min' ? val * 60 : val,
+        description: document.getElementById('oDesc').value.trim()
+      };
+      const idx = state.offers.findIndex(x => x.id === id);
+      if (idx >= 0) state.offers[idx] = obj; else state.offers.push(obj);
+      await fbSet('offers', id, obj);
+      toast('Offer saved!');
+      openOffersFS();
+    }
+    async function deleteOffer(id) {
+      state.offers = state.offers.filter(x => x.id !== id);
+      localStorage.setItem('velora_offers', JSON.stringify(state.offers));
+      await fbDel('offers', id);
+      toast('Offer deleted!');
+      openOffersFS();
+    }
+
+    /* 3. Users & Profiles Manager */
+    function openUsersFS(q = '') {
+      const ql = q.toLowerCase();
+      const filtered = q ? state.users.filter(u => (u.phone||'').includes(q) || (u.id||'').includes(q) || (u.name||'').toLowerCase().includes(ql)) : state.users;
+      openFS("Users & Profiles Manager", `
+        <div class="card"><div style="display:flex;gap:8px;"><input id="uSearchIn" value="${esc(q)}" placeholder="ফোন নম্বর, নাম বা 5-digit ID..." /><button onclick="openUsersFS(document.getElementById('uSearchIn').value.trim())" class="btn btn-pri" style="width:auto;">Search</button></div></div>
+        ${filtered.map(u => `
+          <div class="card" onclick="openUserDetailFS('${u.id}')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-weight:800;">${esc(u.name)} <span class="badge b-ora">ID: ${u.id}</span> ${u.banned?'<span class="badge b-red">BANNED</span>':''}</div>
+              <div style="font-size:12px;color:var(--muted);">${esc(u.phone)} • Plans: ${u.plansBoughtCount||0}</div>
+            </div>
+            <div style="font-weight:800;color:#34d399;">৳${Number(u.balance||0).toFixed(2)}</div>
+          </div>`).join('') || '<div class="card">No users found.</div>'}
+      `);
+    }
+
+    function openUserDetailFS(uid) {
+      const u = state.users.find(x => x.id === uid); if (!u) return;
+      const refs = state.users.filter(x => x.referredBy === uid).length;
+      const deps = state.deposits.filter(d => d.userId === uid).length;
+      const wds = state.withdrawals.filter(w => w.userId === uid).length;
+      openFS(`User: ${u.name} (${u.id})`, `
+        <div class="card" style="display:flex;flex-direction:column;gap:7px;font-size:14px;">
+          <div><b>5-Digit ID:</b> ${u.id}</div>
+          <div><b>Phone:</b> ${esc(u.phone)}</div>
+          <div><b>Balance:</b> <span style="color:#34d399;font-weight:800;">৳${Number(u.balance||0).toFixed(2)}</span></div>
+          <div><b>Total Added:</b> ৳${u.totalAdded||0} • <b>Plan Earned:</b> ৳${u.totalPlanEarned||0}</div>
+          <div><b>Referrals:</b> ${refs} • <b>Deposit/Withdraw:</b> ${deps} / ${wds}</div>
+        </div>
+        <div class="card">
+          <span class="lbl">User Profile Photo URL (এই ইউজারের প্রোফাইল ছবি সেট করুন)</span>
+          <div class="url-row" style="margin-bottom:8px;"><input id="editUAv" value="${esc(u.avatarUrl||'')}" placeholder="https://files.catbox.moe/..." />${catboxBtnHtml()}</div>
+          <button onclick="updateUserAvatar('${u.id}')" class="btn btn-soft" style="width:100%;margin-bottom:10px;">Save User Profile Photo</button>
+          <span class="lbl">Adjust Balance (৳)</span>
+          <div style="display:flex;gap:8px;"><input id="editUBal" type="number" value="${u.balance}" /><button onclick="updateUserBal('${u.id}')" class="btn btn-suc">Save</button></div>
+          <span class="lbl">Change User Password</span>
+          <div style="display:flex;gap:8px;"><input id="editUPass" type="text" placeholder="New password" /><button onclick="updateUserPass('${u.id}')" class="btn btn-soft">Update</button></div>
+          <div class="grid-2" style="margin-top:14px;">
+            <button onclick="toggleBanUser('${u.id}')" class="btn ${u.banned?'btn-suc':'btn-dan'}">${u.banned ? 'Unban User' : 'Ban User'}</button>
+            <button onclick="deleteUser('${u.id}')" class="btn btn-dan">Delete Account</button>
+          </div>
+        </div>
+      `);
+    }
+
+    async function updateUserAvatar(uid) { const u = state.users.find(x => x.id === uid); u.avatarUrl = document.getElementById('editUAv').value.trim(); await fbSet('users', uid, u); toast('Profile photo updated!'); }
+    async function updateUserBal(uid) { const u = state.users.find(x => x.id === uid); u.balance = Number(document.getElementById('editUBal').value); await fbSet('users', uid, u); toast('Balance updated!'); openUserDetailFS(uid); }
+    async function updateUserPass(uid) { const np = document.getElementById('editUPass').value.trim(); if (np.length < 4) return toast('Password too short!', 'err'); const u = state.users.find(x => x.id === uid); u.password = np; await fbSet('users', uid, u); toast('Password changed!'); }
+    async function toggleBanUser(uid) { const u = state.users.find(x => x.id === uid); u.banned = !u.banned; await fbSet('users', uid, u); toast(u.banned ? 'User Banned!' : 'User Unbanned!'); openUserDetailFS(uid); }
+    async function deleteUser(uid) { state.users = state.users.filter(x => x.id !== uid); localStorage.setItem('velora_users', JSON.stringify(state.users)); await fbDel('users', uid); toast('User deleted!'); openUsersFS(); }
+
+    /* 4. Deposit Gateway (Name, Number, Logo, Note & Auto) */
+    function openDepositsFS() {
+      const c = state.config, methods = c.depositMethods || [];
+      openFS("Deposit Gateway & Requests", `
+        <div class="card">
+          <div class="switch-row">
+            <div><div style="font-weight:800;">AUTO Deposit Mode</div><div style="font-size:12px;color:var(--muted);">ON করলে Deposit সাবমিটের সাথে সাথে অটো অ্যাপ্রুভ হবে</div></div>
+            <input id="autoDepChk" type="checkbox" ${c.autoDeposit?'checked':''} onchange="toggleAutoDep()" style="width:22px;height:22px;" />
+          </div>
+          <div class="grid-2">
+            <div><span class="lbl">Start Time</span><input id="dStart" type="time" value="${c.depositStartTime||'00:00'}" /></div>
+            <div><span class="lbl">End Time</span><input id="dEnd" type="time" value="${c.depositEndTime||'23:59'}" /></div>
+            <div><span class="lbl">Min Deposit (৳)</span><input id="dMin" type="number" value="${c.depositMin||200}" /></div>
+            <div><span class="lbl">Max Deposit (৳)</span><input id="dMax" type="number" value="${c.depositMax||50000}" /></div>
+          </div>
+          <span class="lbl">Daily Limit</span><input id="dLim" type="number" value="${c.depositDailyLimit||5}" />
+          <span class="lbl">Deposit Note (ইউজারকে দেখানোর জন্য নোট লিখুন, খালি রাখলে কিছুই দেখাবে না)</span>
+          <textarea id="dNote" rows="2" placeholder="Optional note for users...">${esc(c.depositNote||'')}</textarea>
+          <span class="lbl">Gateway Methods (Name, Number & Logo URL)</span>
+          ${methods.map((m,i)=>`
+            <div class="sub-box">
+              <div class="grid-2" style="margin-bottom:6px;">
+                <input id="dmN${i}" value="${esc(m.name)}" placeholder="Method Name (bKash)" />
+                <input id="dmP${i}" value="${esc(m.number)}" placeholder="Number (017...)" />
+              </div>
+              <div class="url-row">
+                <input id="dmL${i}" value="${esc(m.logo||'')}" placeholder="Logo Image URL" />
+                ${catboxBtnHtml()}
+                <button type="button" onclick="delDepMethod(${i})" class="btn btn-dan" style="padding:10px 12px;">Del</button>
+              </div>
+            </div>`).join('')}
+          <button onclick="addDepMethodField()" class="btn btn-soft" style="width:100%;margin-bottom:10px;">+ Add Deposit Method</button>
+          <button onclick="saveDepRules()" class="btn btn-pri">Save Deposit Gateway</button>
+        </div>
+        <h4 style="margin:10px 0;">Deposit Requests</h4>
+        ${state.deposits.map(d => `
+          <div class="card" onclick="openDepReqFS('${d.id}')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
+            <div><b>${esc(d.userName)} (${d.userId})</b><div style="font-size:12px;color:var(--muted);">${esc(d.method)} • Tx: ${esc(d.txId)}</div></div>
+            <div style="text-align:right;"><div style="font-weight:800;">৳${d.amount}</div><span class="badge ${d.status==='approved'?'b-grn':d.status==='rejected'?'b-red':'b-ora'}">${d.status}</span></div>
+          </div>`).join('') || '<div class="card">No requests.</div>'}
+      `);
+    }
+    function addDepMethodField() { state.config.depositMethods = state.config.depositMethods || []; state.config.depositMethods.push({ id: 'm'+Date.now(), name: 'Rocket', number: '01900000000', logo: '' }); openDepositsFS(); }
+    function delDepMethod(i) { state.config.depositMethods.splice(i, 1); openDepositsFS(); }
+    async function toggleAutoDep() { state.config.autoDeposit = document.getElementById('autoDepChk').checked; await fbSet('config', 'main', state.config); toast('Auto mode updated!'); }
+    async function saveDepRules() {
+      const mList = (state.config.depositMethods || []).map((m,i) => ({
+        id: m.id || ('m'+i),
+        name: document.getElementById('dmN'+i)?.value.trim() || '',
+        number: document.getElementById('dmP'+i)?.value.trim() || '',
+        logo: document.getElementById('dmL'+i)?.value.trim() || ''
+      })).filter(m => m.name);
+      Object.assign(state.config, {
+        depositStartTime: document.getElementById('dStart').value,
+        depositEndTime: document.getElementById('dEnd').value,
+        depositMin: Number(document.getElementById('dMin').value),
+        depositMax: Number(document.getElementById('dMax').value),
+        depositDailyLimit: Number(document.getElementById('dLim').value),
+        depositNote: document.getElementById('dNote').value.trim(),
+        depositMethods: mList
+      });
+      await fbSet('config', 'main', state.config);
+      toast('Deposit Gateway saved!');
+    }
+    function openDepReqFS(id) {
+      const d = state.deposits.find(x => x.id === id); if (!d) return;
+      openFS("Deposit Request Details", `
+        <div class="card" style="line-height:1.9;">
+          <div><b>User:</b> ${esc(d.userName)} (ID: ${d.userId})</div>
+          <div><b>Phone:</b> ${esc(d.userPhone)}</div>
+          <div><b>Method:</b> ${esc(d.method)}</div>
+          <div><b>Amount:</b> ৳${d.amount}</div>
+          <div><b>TxID:</b> <span id="txCopyVal">${esc(d.txId)}</span> <button onclick="navigator.clipboard?.writeText(document.getElementById('txCopyVal').innerText);toast('Copied!')" class="btn btn-soft" style="padding:4px 8px;font-size:12px;">Copy</button></div>
+          <div><b>Status:</b> ${d.status}</div>
+          ${d.status === 'pending' ? `<div class="grid-2" style="margin-top:14px;"><button onclick="decideDep('${d.id}','approved')" class="btn btn-suc">Accept</button><button onclick="decideDep('${d.id}','rejected')" class="btn btn-dan">Reject</button></div>` : ''}
+        </div>`);
+    }
+    async function decideDep(id, status) {
+      const d = state.deposits.find(x => x.id === id); if (!d || d.status !== 'pending') return; d.status = status;
+      if (status === 'approved') {
+        const u = state.users.find(x => x.id === d.userId);
+        if (u) { u.balance = Number(u.balance) + Number(d.amount); u.totalAdded = Number(u.totalAdded || 0) + Number(d.amount); await fbSet('users', u.id, u); }
+      }
+      await fbSet('deposits', id, d); toast(`Request ${status}!`); openDepositsFS();
+    }
+
+    /* 5. Withdraw Gateway (Methods, Logo, Note & Requests) */
+    function openWithdrawalsFS() {
+      const c = state.config, methods = c.withdrawMethods || [];
+      openFS("Withdraw Gateway & Requests", `
+        <div class="card">
+          <div class="grid-2">
+            <div><span class="lbl">Start Time</span><input id="wStart" type="time" value="${c.withdrawStartTime||'00:00'}" /></div>
+            <div><span class="lbl">End Time</span><input id="wEnd" type="time" value="${c.withdrawEndTime||'23:59'}" /></div>
+            <div><span class="lbl">Min Withdraw (৳)</span><input id="wMin" type="number" value="${c.withdrawMin||300}" /></div>
+            <div><span class="lbl">Max Withdraw (৳)</span><input id="wMax" type="number" value="${c.withdrawMax||25000}" /></div>
+            <div><span class="lbl">Daily Limit</span><input id="wLim" type="number" value="${c.withdrawDailyLimit||2}" /></div>
+            <div><span class="lbl">Required Referrals</span><input id="wRefs" type="number" value="${c.withdrawReqRefs||0}" /></div>
+          </div>
+          <span class="lbl">Withdraw Note (ইউজারকে দেখানোর জন্য নোট, খালি রাখলে কিছু দেখাবে না)</span>
+          <textarea id="wNote" rows="2" placeholder="Optional note...">${esc(c.withdrawNote||'')}</textarea>
+          <span class="lbl">Withdraw Methods (Name & Logo URL)</span>
+          ${methods.map((m,i)=>`
+            <div class="sub-box">
+              <div class="url-row" style="margin-bottom:6px;"><input id="wmN${i}" value="${esc(m.name)}" placeholder="Method Name" /></div>
+              <div class="url-row">
+                <input id="wmL${i}" value="${esc(m.logo||'')}" placeholder="Logo Image URL" />
+                ${catboxBtnHtml()}
+                <button type="button" onclick="delWdMethod(${i})" class="btn btn-dan" style="padding:10px 12px;">Del</button>
+              </div>
+            </div>`).join('')}
+          <button onclick="addWdMethodField()" class="btn btn-soft" style="width:100%;margin-bottom:10px;">+ Add Withdraw Method</button>
+          <button onclick="saveWdRules()" class="btn btn-pri">Save Withdraw Gateway</button>
+        </div>
+        <h4 style="margin:10px 0;">Withdraw Requests</h4>
+        ${state.withdrawals.map(w => `
+          <div class="card" onclick="openWdReqFS('${w.id}')" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;">
+            <div><b>${esc(w.userName)} (${w.userId})</b><div style="font-size:12px;color:var(--muted);">${esc(w.method)} • ${esc(w.accountNumber)}</div></div>
+            <div style="text-align:right;"><div style="font-weight:800;">৳${w.amount}</div><span class="badge ${w.status==='approved'?'b-grn':w.status==='rejected'?'b-red':'b-ora'}">${w.status}</span></div>
+          </div>`).join('') || '<div class="card">No requests.</div>'}
+      `);
+    }
+    function addWdMethodField() { state.config.withdrawMethods = state.config.withdrawMethods || []; state.config.withdrawMethods.push({ id: 'wm'+Date.now(), name: 'Rocket', logo: '' }); openWithdrawalsFS(); }
+    function delWdMethod(i) { state.config.withdrawMethods.splice(i, 1); openWithdrawalsFS(); }
+    async function saveWdRules() {
+      const mArr = (state.config.withdrawMethods || []).map((m,i) => ({
+        id: m.id || ('wm'+i),
+        name: document.getElementById('wmN'+i)?.value.trim() || '',
+        logo: document.getElementById('wmL'+i)?.value.trim() || ''
+      })).filter(m => m.name);
+      Object.assign(state.config, {
+        withdrawStartTime: document.getElementById('wStart').value,
+        withdrawEndTime: document.getElementById('wEnd').value,
+        withdrawMin: Number(document.getElementById('wMin').value),
+        withdrawMax: Number(document.getElementById('wMax').value),
+        withdrawDailyLimit: Number(document.getElementById('wLim').value),
+        withdrawReqRefs: Number(document.getElementById('wRefs').value),
+        withdrawNote: document.getElementById('wNote').value.trim(),
+        withdrawMethods: mArr
+      });
+      await fbSet('config', 'main', state.config);
+      toast('Withdraw Gateway saved!');
+    }
+    function openWdReqFS(id) {
+      const w = state.withdrawals.find(x => x.id === id); if (!w) return;
+      openFS("Withdraw Request Details", `
+        <div class="card" style="line-height:1.9;">
+          <div><b>User:</b> ${esc(w.userName)} (ID: ${w.userId})</div>
+          <div><b>Method:</b> ${esc(w.method)}</div>
+          <div><b>Account Number:</b> <span id="wdNumCopy">${esc(w.accountNumber)}</span> <button onclick="navigator.clipboard?.writeText(document.getElementById('wdNumCopy').innerText);toast('Number Copied!')" class="btn btn-soft" style="padding:4px 8px;font-size:12px;">Copy</button></div>
+          <div><b>Amount:</b> ৳${w.amount}</div>
+          <div><b>Status:</b> ${w.status}</div>
+          ${w.status === 'pending' ? `<div class="grid-2" style="margin-top:14px;"><button onclick="decideWd('${w.id}','approved')" class="btn btn-suc">Accept</button><button onclick="decideWd('${w.id}','rejected')" class="btn btn-dan">Reject & Refund</button></div>` : ''}
+        </div>`);
+    }
+    async function decideWd(id, status) {
+      const w = state.withdrawals.find(x => x.id === id); if (!w || w.status !== 'pending') return; w.status = status;
+      if (status === 'rejected') { const u = state.users.find(x => x.id === w.userId); if (u) { u.balance = Number(u.balance) + Number(w.amount); await fbSet('users', u.id, u); } }
+      await fbSet('withdrawals', id, w); toast(status === 'rejected' ? 'Rejected & refunded!' : 'Withdraw approved!'); openWithdrawalsFS();
+    }
+
+    /* 6. Spin Wheel (with Images) & Gift Codes */
+    function openSpinGiftFS() {
+      const prizes = state.config.spinPrizes || [];
+      openFS("Spin Images & Gift Codes", `
+        <div class="card">
+          <h4 style="color:#fbbf24;">Spin Wheel Prizes & Images</h4>
+          <span class="lbl">Daily Spin Limit per User</span>
+          <input id="spLim" type="number" value="${state.config.spinDailyLimit||3}" style="margin-bottom:10px;" />
+          ${prizes.map((p,i)=>`
+            <div class="sub-box">
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:6px;">
+                <input id="spL${i}" value="${esc(p.label)}" placeholder="Label" />
+                <input id="spA${i}" type="number" value="${p.amount}" placeholder="৳ Amount" />
+                <input id="spW${i}" type="number" value="${p.weight}" placeholder="Weight" />
+              </div>
+              <div class="url-row">
+                <input id="spI${i}" value="${esc(p.image||'')}" placeholder="Prize Image URL (Optional)" />
+                ${catboxBtnHtml()}
+                <button type="button" onclick="delSpinSlice(${i})" class="btn btn-dan" style="padding:10px 12px;">Del</button>
+              </div>
+            </div>`).join('')}
+          <button onclick="addSpinSlice()" class="btn btn-soft" style="width:100%;margin-bottom:10px;">+ Add Spin Slice</button>
+          <button onclick="saveSpinCfg()" class="btn btn-pri">Save Spin Wheel</button>
+        </div>
+        <div class="card">
+          <h4>Create Gift Code</h4>
+          <div class="grid-2">
+            <div><span class="lbl">Gift Code</span><input id="gcCode" placeholder="VELORA100" /></div>
+            <div><span class="lbl">Amount (৳)</span><input id="gcAmt" type="number" placeholder="50" /></div>
+            <div><span class="lbl">Max Claimers</span><input id="gcMax" type="number" value="50" /></div>
+            <div><span class="lbl">Valid Days</span><input id="gcDays" type="number" value="7" /></div>
+          </div>
+          <button onclick="createGiftCode()" class="btn btn-suc" style="width:100%;margin-top:10px;">Create Code</button>
+        </div>
+        ${state.giftCodes.map(g=>`<div class="card" style="display:flex;justify-content:space-between;align-items:center;"><div><b>${esc(g.code)}</b> — ৳${g.amount}<div style="font-size:12px;color:var(--muted);">Used: ${(g.usedBy||[]).length}/${g.maxUsers}</div></div><button onclick="delGift('${esc(g.code)}')" class="btn btn-dan" style="padding:7px 12px;">Delete</button></div>`).join('')}
+      `);
+    }
+    function addSpinSlice() { state.config.spinPrizes = state.config.spinPrizes || []; state.config.spinPrizes.push({ label: "৳20", amount: 20, weight: 10, color: "#0ea5e9", image: "" }); openSpinGiftFS(); }
+    function delSpinSlice(i) { state.config.spinPrizes.splice(i, 1); openSpinGiftFS(); }
+    async function saveSpinCfg() {
+      const colors = ["#2563eb","#059669","#d97706","#475569","#7c3aed","#db2777","#0ea5e9","#16a34a"];
+      const prizes = (state.config.spinPrizes || []).map((p,i)=>({
+        color: p.color || colors[i % colors.length],
+        label: document.getElementById('spL'+i).value.trim(),
+        amount: Number(document.getElementById('spA'+i).value),
+        weight: Number(document.getElementById('spW'+i).value),
+        image: document.getElementById('spI'+i).value.trim()
+      }));
+      state.config.spinDailyLimit = Number(document.getElementById('spLim').value);
+      state.config.spinPrizes = prizes;
+      await fbSet('config', 'main', state.config);
+      toast('Spin wheel updated!');
+    }
+    async function createGiftCode() {
+      const code = document.getElementById('gcCode').value.trim(), amount = Number(document.getElementById('gcAmt').value), maxUsers = Number(document.getElementById('gcMax').value), validDays = Number(document.getElementById('gcDays').value);
+      if (!code || !amount) return toast('Enter valid code & amount!', 'err');
+      const obj = { code, amount, maxUsers, validDays, usedBy: [], createdAt: Date.now(), expiresAt: Date.now() + validDays*86400000 };
+      state.giftCodes.push(obj); await fbSet('gift_codes', code, obj); toast('Gift code created!'); openSpinGiftFS();
+    }
+    async function delGift(code) { state.giftCodes = state.giftCodes.filter(x => x.code !== code); await fbDel('gift_codes', code); openSpinGiftFS(); }
+
+    /* 7. Tutorials & Partners */
+    function openTutPartnerFS() {
+      openFS("Tutorials & Partners", `
+        <div class="card"><h4>Add Tutorial Video</h4><span class="lbl">Title</span><input id="tTitle" /><span class="lbl">Video URL</span><div class="url-row"><input id="tUrl" />${catboxBtnHtml()}</div><button onclick="addTutorial()" class="btn btn-pri" style="margin-top:10px;">Add Video</button></div>
+        ${state.tutorials.map(v=>`<div class="card" style="display:flex;justify-content:space-between;align-items:center;"><span>${esc(v.title)}</span><button onclick="delTut('${v.id}')" class="btn btn-dan" style="padding:6px 10px;">Del</button></div>`).join('')}
+        <div class="card" style="margin-top:14px;"><h4>Add Partner Company</h4><span class="lbl">Company Name</span><input id="pName" /><span class="lbl">Category</span><input id="pCat" placeholder="Payment / Cloud Partner" /><span class="lbl">Description</span><input id="pDesc" /><button onclick="addPartner()" class="btn btn-suc" style="width:100%;margin-top:10px;">Add Partner</button></div>
+        ${state.partners.map(p=>`<div class="card" style="display:flex;justify-content:space-between;align-items:center;"><span><b>${esc(p.name)}</b> (${esc(p.category)})</span><button onclick="delPart('${p.id}')" class="btn btn-dan" style="padding:6px 10px;">Del</button></div>`).join('')}
+      `);
+    }
+    async function addTutorial() { const id = 'tut_' + Date.now(); const obj = { id, title: document.getElementById('tTitle').value.trim(), videoUrl: document.getElementById('tUrl').value.trim(), duration: 'HD' }; if (!obj.title || !obj.videoUrl) return toast('Fill all fields!', 'err'); state.tutorials.push(obj); await fbSet('tutorials', id, obj); openTutPartnerFS(); }
+    async function delTut(id) { state.tutorials = state.tutorials.filter(x=>x.id!==id); await fbDel('tutorials', id); openTutPartnerFS(); }
+    async function addPartner() { const id = 'p_' + Date.now(); const obj = { id, name: document.getElementById('pName').value.trim(), category: document.getElementById('pCat').value.trim(), description: document.getElementById('pDesc').value.trim() }; if (!obj.name) return toast('Enter name!', 'err'); state.partners.push(obj); await fbSet('partners', id, obj); openTutPartnerFS(); }
+    async function delPart(id) { state.partners = state.partners.filter(x=>x.id!==id); await fbDel('partners', id); openTutPartnerFS(); }
+
+    /* 8. Security */
+    function openSecurityFS() {
+      openFS("Admin Security", `
+        <div class="card"><h4>Change Admin Password</h4><span class="lbl">Current Password</span><input id="curAdmP" type="password" /><span class="lbl">New Password</span><input id="newAdmP1" type="password" /><span class="lbl">Confirm New Password</span><input id="newAdmP2" type="password" /><button onclick="changeAdminPass()" class="btn btn-pri" style="margin-top:12px;">Update Password</button></div>
+        <button onclick="sessionStorage.removeItem('velora_adm_ok');location.reload();" class="btn btn-dan" style="width:100%;margin-top:10px;">Logout Admin</button>
+      `);
+    }
+    async function changeAdminPass() {
+      const cur = document.getElementById('curAdmP').value.trim(), p1 = document.getElementById('newAdmP1').value.trim(), p2 = document.getElementById('newAdmP2').value.trim();
+      if (cur !== (state.config.adminPass || '999')) return toast('Current password is wrong!', 'err');
+      if (!p1 || p1 !== p2) return toast('New passwords do not match!', 'err');
+      state.config.adminPass = p1; await fbSet('config', 'main', state.config); toast('Admin Password Changed!'); closeFS();
+    }
+
+    (function boot() {
+      syncAll();
+      if (sessionStorage.getItem('velora_adm_ok') === '1') {
+        document.getElementById('adminGate').classList.add('hidden');
+        document.getElementById('adminApp').classList.remove('hidden');
+        updateStats();
+      }
+      applyAdmLang();
+      refreshIcons();
+    })();
+  </script>
+</body>
+</html>
